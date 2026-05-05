@@ -179,7 +179,7 @@ def sc_nn(ii,gene_chr,TFindex,TFindex_bulk,REindex,REindex_bulk,REindex_bulk_mat
         np.random.seed(42)
         background = X_tr[np.random.choice(X_tr.shape[0], 50, replace=False)]
         explainer = shap.DeepExplainer(net,background)
-        shap_values = explainer.shap_values(X_tr)
+        shap_values = explainer.shap_values(X_tr, check_additivity=False)
         warnings.resetwarnings()
         return net,shap_values,0.5,0.5,1,Loss0
     else:
@@ -310,7 +310,7 @@ def sc_nn_NN(ii,RE_TGlink_temp,Target,Exp,Opn,l1_lambda,activef):
     np.random.seed(42)
     background = X_tr[np.random.choice(X_tr.shape[0], 50, replace=False)]
     explainer = shap.DeepExplainer(net,background)
-    shap_values = explainer.shap_values(X_tr)
+    shap_values = explainer.shap_values(X_tr, check_additivity=False)
     warnings.resetwarnings()
     return net,shap_values,Loss0
     

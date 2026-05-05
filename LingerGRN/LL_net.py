@@ -188,7 +188,7 @@ def load_TF_RE(GRNdir,chrN,O_overlap,O_overlap_u,O_overlap_hg19_u):
     mat=pd.DataFrame(mat2,index=O_overlap,columns=mat.columns)
     return mat
 def TF_RE_LINGER_chr(chr,outdir):
-    REName = 'data/Peaks.txt'
+    REName = outdir + 'Peaks.txt'
 # Open the file in read mode
     with open(REName, "r") as file:
     # Create a CSV reader
@@ -225,18 +225,22 @@ def TF_RE_LINGER_chr(chr,outdir):
             if (AAA[j]>0)&(AAA[j]<10):
                 result=get_TF_RE(data_merge_temp,j,net_all,TFindex,TFName,REindex,REName)
                 result_all=pd.concat([result_all,result],axis=0)
-        result_all=result_all.groupby(['TF', 'RE'])['score'].max().reset_index()
+        if result_all.shape[0] > 0:
+            result_all = result_all.groupby(['TF', 'RE'])['score'].max().reset_index()
         resultlist[ii]=result_all
     result_all=pd.DataFrame([])
-    ii=ii+1
+    ii=times
     for j in range(ii*batchsize,N):
         if (AAA[j]>0)&(AAA[j]<10):
             result=get_TF_RE(data_merge_temp,j,net_all,TFindex,TFName,REindex,REName)
             result_all=pd.concat([result_all,result],axis=0)
     if result_all.shape[0]>0:
         result_all=result_all.groupby(['TF', 'RE'])['score'].max().reset_index()
-    resultlist[ii]=result_all
-    result_all1=pd.concat(resultlist,axis=0)
+    resultlist[times]=result_all
+    valid = [r for r in resultlist if isinstance(r, pd.DataFrame) and r.shape[0] > 0]
+    if len(valid) == 0:
+        return pd.DataFrame()   # return empty mat for this chr
+    result_all1 = pd.concat(valid, axis=0)
     A=result_all1.groupby(['TF', 'RE'])['score'].max().reset_index()
     mat,REs,TFs=list2mat(A,'RE','TF','score')
     mat=pd.DataFrame(mat,index=REs,columns=TFs)
@@ -340,7 +344,7 @@ def TF_RE_scNN(TFName,geneName,net_all,RE_TGlink,REName):
         result_all=result_all.groupby(['TF', 'RE'])['score'].max().reset_index()
     return result_all
     
-def load_data_scNN(GRNdir,genome):
+def load_data_scNN(GRNdir,genome,outdir):
     import pandas as pd
     genome_map=pd.read_csv(GRNdir+'genome_map_homer.txt',sep='\t',header=0)
     genome_map.index=genome_map['genome_short'].values 
@@ -349,11 +353,11 @@ def load_data_scNN(GRNdir,genome):
     else:
         Match2=pd.read_csv(GRNdir+'MotifMatch.txt',sep='\t',header=0)
     TFName = pd.DataFrame(Match2['TF'].unique())
-    Target=pd.read_csv('data/TG_pseudobulk.tsv',sep=',',header=0,index_col=0)
+    Target=pd.read_csv(outdir+'TG_pseudobulk.tsv',sep=',',header=0,index_col=0)
     TFlist=list(set(Target.index)&set(TFName[0].values))
     Exp=Target.loc[TFlist]
-    Opn=pd.read_csv('data/RE_pseudobulk.tsv',sep=',',header=0,index_col=0)
-    RE_TGlink=pd.read_csv('data/RE_gene_distance.txt',sep='\t',header=0)
+    Opn=pd.read_csv(outdir+'RE_pseudobulk.tsv',sep=',',header=0,index_col=0)
+    RE_TGlink=pd.read_csv(outdir+'RE_gene_distance.txt',sep='\t',header=0)
     RE_TGlink = RE_TGlink.groupby('gene').apply(lambda x: x['RE'].values.tolist()).reset_index()
     geneoverlap=list(set(Target.index)&set(RE_TGlink['gene']))
     RE_TGlink.index=RE_TGlink['gene']
@@ -361,7 +365,7 @@ def load_data_scNN(GRNdir,genome):
     RE_TGlink=RE_TGlink.reset_index(drop=True)
     return Exp,Opn,Target,RE_TGlink  
     
-def TF_RE_binding(GRNdir,adata_RNA,adata_ATAC,genome,method,outdir):
+def TF_RE_binding(GRNdir,adata_RNA,adata_ATAC,genome,method,outdir, n_jobs=2):
     from tqdm import tqdm
     import numpy as np
     import pandas as pd
@@ -381,8 +385,8 @@ def TF_RE_binding(GRNdir,adata_RNA,adata_ATAC,genome,method,outdir):
         import psutil, os
         from joblib import Parallel, delayed
         TG_index = adata_RNA.var['gene_ids'].values.tolist()
-        n_cpus = int(os.environ.get('SLURM_CPUS_PER_TASK', os.cpu_count()))
-        n_jobs = min(n_cpus, 23)     # assuming n_cpus <= n_gb_ram (1GB/worker)
+        # n_cpus = int(os.environ.get('SLURM_CPUS_PER_TASK', os.cpu_count()))
+        # n_jobs = min(n_cpus, 23)     # assuming n_cpus <= n_gb_ram (1GB/worker)
         results = Parallel(n_jobs=n_jobs, backend='loky', verbose=5)(
             delayed(_process_TF_RE_LINGER_chr)(chrN, outdir, TG_index)
             for chrN in chrom
@@ -596,7 +600,7 @@ def load_shap(chr,outdir):
     idx_file=outdir+'index.txt'
     TFName=outdir+'TFName.txt'
     #TFE=Input_dir+'TFexp.txt'
-    REName = 'data/Peaks.txt'
+    REName = outdir+'Peaks.txt'
 # Open the file in read mode
     with open(REName, "r") as file:
     # Create a CSV reader
@@ -752,7 +756,7 @@ def load_RE_TG_scNN(outdir):
     from scipy.sparse import coo_matrix
     import pandas as pd
     import numpy as np
-    dis=pd.read_csv('data/RE_gene_distance.txt',sep='\t',header=0)
+    dis=pd.read_csv(outdir+'RE_gene_distance.txt',sep='\t',header=0)
     dis['distance']=np.exp(-(0.5+dis['distance']/25000))
     REs=dis['RE'].unique()
     TGs=dis['gene'].unique()
@@ -835,7 +839,7 @@ def cis_shap_scNN(chrtemp,outdir,RE_TGlink1,REName,TFName):
     return RE_TG
 
 
-def cis_reg(GRNdir,adata_RNA,adata_ATAC,genome,method,outdir): 
+def cis_reg(GRNdir,adata_RNA,adata_ATAC,genome,method,outdir,n_jobs=2): 
     from tqdm import tqdm
     chrom=['chr'+str(i+1) for i in range(22)]
     chrom.append('chrX')
@@ -849,8 +853,8 @@ def cis_reg(GRNdir,adata_RNA,adata_ATAC,genome,method,outdir):
     if method=='LINGER':
         import os
         from joblib import Parallel, delayed
-        n_cpus = int(os.environ.get('SLURM_CPUS_PER_TASK', os.cpu_count()))
-        n_jobs = min(n_cpus, 23)
+        # n_cpus = int(os.environ.get('SLURM_CPUS_PER_TASK', os.cpu_count()))
+        # n_jobs = min(n_cpus, 23)
         results = Parallel(n_jobs=n_jobs, backend='loky')(
             delayed(cis_shap)(chrN, outdir)
             for chrN in chrom
@@ -1083,7 +1087,7 @@ def load_TF_TG( GRNdir, TFset,TGset):
     TF_TG_all=pd.DataFrame(TF_TG_all,index=TGset,columns=TFset)
     return TF_TG_all
 
-def trans_reg(GRNdir,method,outdir,genome):
+def trans_reg(GRNdir,method,outdir,genome,n_jobs=2):
     import ast
     import pandas as pd
     from scipy.sparse import coo_matrix
@@ -1105,8 +1109,8 @@ def trans_reg(GRNdir,method,outdir,genome):
         chrom.append('chrX')
         import os
         from joblib import Parallel, delayed
-        n_cpus = int(os.environ.get('SLURM_CPUS_PER_TASK', os.cpu_count()))
-        n_jobs = min(n_cpus, 23)
+        # n_cpus = int(os.environ.get('SLURM_CPUS_PER_TASK', os.cpu_count()))
+        # n_jobs = min(n_cpus, 23)
         results = Parallel(n_jobs=n_jobs, backend='loky')(
             delayed(trans_shap)(chrN, outdir)
             for chrN in chrom

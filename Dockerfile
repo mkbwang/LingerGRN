@@ -1,7 +1,7 @@
 FROM mambaorg/micromamba:latest
 
 # Create environment and install conda packages in one layer
-RUN micromamba create -n LINGER python=3.12 bedtools pybedtools \
+RUN micromamba create -n LINGER python=3.12 bedtools psutil \
     -c conda-forge -c bioconda -y
 
 SHELL ["micromamba", "run", "-n", "LINGER", "/bin/bash", "-c"]
