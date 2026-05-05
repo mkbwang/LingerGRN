@@ -1,0 +1,39 @@
+package:
+  name: LingerGRN
+  version: 1.107
+
+source:
+  path: .
+
+build:
+  number: 0
+  script: pip install . --no-deps
+
+requirements:
+  host:
+    - python >=3.11
+    - pip
+    - setuptools
+
+  run:
+    - python >=3.11
+    - pytorch
+    - scipy
+    - numpy
+    - pandas
+    - shap
+    - scikit-learn
+    - joblib
+    - matplotlib
+    - seaborn
+    - statsmodels
+    - umap-learn
+    - scanpy
+    - anndata
+    - pybedtools
+
+about:
+  home: https://github.com/mkbwang/LingerGRN
+  license: MIT
+  summary: Gene regulatory network inference
+  author: Mukai Wang (original author qyyuan)

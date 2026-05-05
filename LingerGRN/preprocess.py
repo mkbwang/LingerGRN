@@ -109,10 +109,9 @@ def load_motifbinding_chr(chrN,GRNdir,motifWeight,outdir):
     return Motif_binding_temp1
     # return Motif_binding          # why ?
 
-def load_TFbinding(GRNdir,motifWeight,Match2,TFName,Element_name,outdir):
+def load_TFbinding(GRNdir,motifWeight,Match2,TFName,Element_name,outdir,n_jobs=2):
     chrall=['chr'+str(i+1) for i in range(22)]
     chrall.append('chrX')
-    n_jobs = 4
     results = Parallel(n_jobs=n_jobs, backend='loky', verbose=10)(
         delayed(load_motifbinding_chr)(chrN, GRNdir, motifWeight, outdir)
         for chrN in chrall
@@ -145,8 +144,8 @@ def load_TFbinding(GRNdir,motifWeight,Match2,TFName,Element_name,outdir):
 
 def _process_chr_overlap(chrtemp, GRNdir, genome, outdir):
     import pybedtools, os
-    a = pybedtools.example_bedtool(outdir+'match_hg19_peak.bed')
-    b = pybedtools.example_bedtool(GRNdir+'MotifTarget_matrix_'+chrtemp+'.bed')
+    a = pybedtools.BedTool(outdir+'match_hg19_peak.bed')
+    b = pybedtools.BedTool(GRNdir+'MotifTarget_matrix_'+chrtemp+'.bed')
     a_with_b = a.intersect(b, wa=True,wb=True)
     a_with_b.saveas(outdir+'temp_'+chrtemp+'.bed')
     a_with_b = pd.read_csv(outdir+'temp_'+chrtemp+'.bed', sep='\t', header=None)
@@ -156,18 +155,18 @@ def _process_chr_overlap(chrtemp, GRNdir, genome, outdir):
     'column2': a_with_b[6] + ':' + a_with_b[7].astype(str) + '-' + a_with_b[8].astype(str)})
     a_with_b_n=a_with_b_n.drop_duplicates()
     a_with_b_n.to_csv(outdir+'MotifTarget_hg19_hg38_'+chrtemp+'.txt',sep='\t',header=None,index=None)
-    a = pybedtools.example_bedtool(GRNdir+genome+'_Peaks_'+chrtemp+'.bed')
-    b = pybedtools.example_bedtool(outdir+'Region.bed')
+    a = pybedtools.BedTool(GRNdir+genome+'_Peaks_'+chrtemp+'.bed')
+    b = pybedtools.BedTool(outdir+'Region.bed')
     a_with_b = a.intersect(b, wa=True,wb=True)
     a_with_b.saveas(outdir+'Region_overlap_'+chrtemp+'.bed')
     os.remove(outdir+'temp_'+chrtemp+'.bed')
 
-def extract_overlap_regions(genome,GRNdir,outdir,method):
+def extract_overlap_regions(genome,GRNdir,outdir,method, n_jobs=2):
     import pybedtools
     import pandas as pd
     import os
     os.makedirs(outdir, exist_ok=True)
-    input_file = 'data/Peaks.txt'
+    input_file = outdir+'Peaks.txt'
     output_file = outdir+'Region.bed'
 # Read the input file
     df = pd.read_csv(input_file, sep='\t',header=None)
@@ -180,21 +179,21 @@ def extract_overlap_regions(genome,GRNdir,outdir,method):
     df.to_csv(output_file, index=None, header=None)
     if method=='LINGER':
         if genome=='hg38':
-            a = pybedtools.example_bedtool(outdir+'Region.bed')
-            b = pybedtools.example_bedtool(GRNdir+'hg38_hg19_pair.bed')
+            a = pybedtools.BedTool(outdir+'Region.bed')
+            b = pybedtools.BedTool(GRNdir+'hg38_hg19_pair.bed')
             a_with_b = a.intersect(b, wa=True,wb=True)
             a_with_b.saveas(outdir+'temp.bed')
             a_with_b=pd.read_csv(outdir+'temp.bed',sep='\t',header=None)
             a_with_b[[6,7,8,0,1,2]].to_csv(outdir+'match_hg19_peak.bed',sep='\t',header=None,index=None)
         if genome=='hg19':
-            a = pybedtools.example_bedtool(outdir+'Region.bed')
-            b = pybedtools.example_bedtool(GRNdir+'hg19_hg38_pair.bed')
+            a = pybedtools.BedTool(outdir+'Region.bed')
+            b = pybedtools.BedTool(GRNdir+'hg19_hg38_pair.bed')
             a_with_b = a.intersect(b, wa=True,wb=True)
             a_with_b.saveas(outdir+'temp.bed')
             a_with_b=pd.read_csv(outdir+'temp.bed',sep='\t',header=None)
             a_with_b[[6,7,8,0,1,2]].to_csv(outdir+'match_hg19_peak.bed',sep='\t',header=None,index=None)
-        a = pybedtools.example_bedtool(outdir+'match_hg19_peak.bed')
-        b = pybedtools.example_bedtool(GRNdir+'RE_gene_corr_hg19.bed')
+        a = pybedtools.BedTool(outdir+'match_hg19_peak.bed')
+        b = pybedtools.BedTool(GRNdir+'RE_gene_corr_hg19.bed')
         a_with_b = a.intersect(b, wa=True,wb=True)
         a_with_b.saveas(outdir+'temp.bed')
         a_with_b=pd.read_csv(outdir+'temp.bed',sep='\t',header=None)
@@ -208,7 +207,6 @@ def extract_overlap_regions(genome,GRNdir,outdir,method):
         chr_all=['chr'+str(i+1) for i in range(22)]
         chr_all.append('chrX')
         
-        n_jobs = 8
         Parallel(n_jobs=n_jobs, backend='loky', verbose=10)(
             delayed(_process_chr_overlap)(chrtemp, GRNdir, genome, outdir)
             for chrtemp in chr_all
@@ -221,17 +219,17 @@ def extract_overlap_regions(genome,GRNdir,outdir,method):
         chr_all=['chr'+str(i+1) for i in range(22)]
         chr_all.append('chrX')
         for chrtemp in chr_all:
-            a = pybedtools.example_bedtool(GRNdir+genome+'_Peaks_'+chrtemp+'.bed')
-            b = pybedtools.example_bedtool(outdir+'Region.bed')
+            a = pybedtools.BedTool(GRNdir+genome+'_Peaks_'+chrtemp+'.bed')
+            b = pybedtools.BedTool(outdir+'Region.bed')
             a_with_b = a.intersect(b, wa=True,wb=True)
             a_with_b.saveas(outdir+'Region_overlap_'+chrtemp+'.bed')
 
 
-def preprocess(TG_pseudobulk,RE_pseudobulk,GRNdir,genome,method,outdir):
+def preprocess(TG_pseudobulk,RE_pseudobulk,GRNdir,genome,method,outdir,n_jobs=2):
     #package_dir = os.path.dirname(os.path.abspath(__file__))
     if method=='LINGER':
         print("Overlapping regions...")
-        extract_overlap_regions(genome,GRNdir,outdir,method)
+        extract_overlap_regions(genome,GRNdir,outdir,method,n_jobs=n_jobs)
         print('Mapping gene expression...')
         TFName = pd.read_csv(GRNdir+'TFName.txt',header=None)
         TFName.columns=['TFName']
@@ -248,7 +246,7 @@ def preprocess(TG_pseudobulk,RE_pseudobulk,GRNdir,genome,method,outdir):
         Element_name_bulk=Element_name_bulk[0].values
         Element_name = RE_pseudobulk.index
         motifWeight=pd.read_csv(GRNdir+'motifWeight.txt',index_col=0,sep='\t')
-        load_TFbinding(GRNdir,motifWeight,Match2,TFName,Element_name,outdir)
+        load_TFbinding(GRNdir,motifWeight,Match2,TFName,Element_name,outdir,n_jobs=n_jobs)
         print('Generate Index...')
     #Read hg19_Peak_hg19_gene_u.txt
         merged_s,merged_b=load_corr_RE_TG(List,Element_name,Element_name_bulk,outdir)
