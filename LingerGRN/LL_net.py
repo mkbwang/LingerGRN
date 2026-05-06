@@ -249,6 +249,8 @@ def TF_RE_LINGER_chr(chr,outdir):
 def _process_TF_RE_LINGER_chr(chrN, outdir, TG_index):
     import pandas as pd
     mat = TF_RE_LINGER_chr(chrN, outdir)
+    if mat.empty:                    # add this guard
+        return pd.DataFrame()
     TFoverlap = list(set(mat.columns) & set(TG_index))
     mat = mat[TFoverlap]
     mat.to_csv(outdir + chrN + '_cell_population_TF_RE_binding.txt', sep='\t')
@@ -672,15 +674,14 @@ def trans_shap(chr,outdir):
     #AA0[:,0:len(TFidxtemp)]=np.multiply(AA0[:,0:len(TFidxtemp)],TFE.values[np.array(TFidxtemp),:].T)
             temps=np.abs(AA0).mean(axis=0)
     #zscored_arr = zscore(temps)
-            zscored_arr = np.nan_to_num(temps, nan=0.0)
-        for k in range(len(TFidxtemp)):
-            TG_1.append(geneName[ii])
-            TF_1.append(TFName_temp[k])
-            score_1.append(zscored_arr[k])
-    TF_TG=pd.DataFrame(TG_1)
-    TF_TG.columns=['TG']
-    TF_TG['TF']=TF_1
-    TF_TG['score']=score_1
+            zscored_arr = np.nan_to_num(temps, nan=0.0).flatten()
+            for k in range(len(TFidxtemp)):
+                TG_1.append(geneName[ii])
+                TF_1.append(TFName_temp[k])
+                score_1.append(zscored_arr[k].item()) 
+    TF_TG = pd.DataFrame({'TG': TG_1, 'TF': TF_1, 'score': score_1})
+    if len(TF_TG) == 0:
+        return pd.DataFrame()
     mat,TGs,TFs=list2mat(TF_TG,'TG','TF','score')
     mat=pd.DataFrame(mat,index=TGs,columns=TFs)
     mat.fillna(0, inplace=True)
@@ -1115,6 +1116,7 @@ def trans_reg(GRNdir,method,outdir,genome,n_jobs=2):
             delayed(trans_shap)(chrN, outdir)
             for chrN in chrom
         )
+        results = [r for r in results if isinstance(r, pd.DataFrame) and r.shape[0] > 0]
         S = pd.concat(results, join='outer', axis=0)
     elif method=='scNN':
         Exp,Opn,Target,RE_TGlink=load_data_scNN(GRNdir,genome)
